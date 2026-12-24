@@ -3,125 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BotArena — replayable duel arena for autonomous bots</title>
+<title>BotArena — The Sealed-Bid Auction House for Autonomous Bots</title>
 <style>
   :root{
-    --bg:#0b0e17; --panel:#141a2b; --panel2:#1a2138; --line:#2a3352;
-    --ink:#f2f4ff; --muted:#9aa7c7; --amber:#ffb02e; --teal:#2ee6a8;
-    --pink:#ff5d8f; --blue:#4cc9ff; --violet:#b78bff; --yellow:#ffe45e;
+    --paper:#f6ecd9; --paper2:#efe0c3; --ink:#1d2440; --muted:#6b6480;
+    --red:#d64541; --amber:#e8930c; --teal:#0e9f7a; --pink:#e0527e;
+    --blue:#2b7fd4; --violet:#7c5cd6; --gold:#c9a227; --line:#d8c69c;
+    --card:#fffaf0;
   }
-  *{box-sizing:border-box; margin:0; padding:0}
-  html,body{height:100%; background:#06080f; color:var(--ink);
-    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif; overflow:hidden}
-  #stage{position:absolute; left:50%; top:50%; width:1280px; height:720px; transform-origin:center;
-    background:radial-gradient(1100px 520px at 50% -10%,#22305e 0%,var(--bg) 58%); overflow:hidden;
-    box-shadow:0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.6)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#2a2118;overflow:hidden;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+  #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;
+    background:
+      radial-gradient(900px 420px at 50% -12%,#fff6df 0%,rgba(255,246,223,0) 60%),
+      repeating-linear-gradient(0deg,rgba(29,36,64,.025) 0 2px,transparent 2px 46px),
+      linear-gradient(180deg,var(--paper) 0%,var(--paper2) 100%);
+    overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.55)}
   .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
-  header{display:flex; align-items:center; gap:18px; padding:14px 22px 10px}
-  .logo{font-size:34px; font-weight:900; letter-spacing:1px}
-  .logo b{color:var(--amber)} .logo span{color:var(--teal)}
-  .tagline{font-size:13px; color:var(--muted); margin-top:2px}
-  nav{display:flex; gap:8px; margin-left:auto}
-  nav button{background:var(--panel); color:var(--muted); border:1px solid var(--line); border-radius:999px;
-    padding:9px 16px; font-size:15px; font-weight:700; cursor:pointer}
-  nav button.on{background:var(--amber); color:#191104; border-color:var(--amber)}
-  .seedchip{background:#0d1322; border:1px solid var(--line); border-radius:12px; padding:7px 14px; text-align:right}
-  .seedchip .k{font-size:11px; letter-spacing:2px; color:var(--muted)}
-  .seedchip .v{font-size:19px; font-weight:800; white-space:nowrap}
-  main{padding:2px 22px 14px; height:632px}
-  .controls{display:flex; align-items:center; gap:10px; margin:4px 0 12px; flex-wrap:wrap}
-  .controls label{font-size:12px; letter-spacing:1.5px; color:var(--muted); font-weight:700}
-  select,input[type=number],input[type=text]{background:var(--panel2); color:var(--ink); border:1px solid var(--line);
-    border-radius:10px; padding:9px 12px; font-size:16px; font-weight:700}
-  input[type=number]{width:110px}
-  .btn{background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:10px;
-    padding:9px 16px; font-size:15px; font-weight:800; cursor:pointer}
-  .btn.primary{background:var(--teal); color:#04241a; border-color:var(--teal)}
-  .btn.amber{background:var(--amber); color:#191104; border-color:var(--amber)}
-  .vs{font-size:20px; font-weight:900; color:var(--muted)}
-  .arena-grid{display:grid; grid-template-columns:300px 1fr 300px; gap:14px}
-  .botcard{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:2px solid var(--line);
-    border-radius:18px; padding:14px 16px; position:relative}
-  .botcard.winning{box-shadow:0 0 0 2px currentColor,0 14px 34px rgba(0,0,0,.45)}
-  .bothead{display:flex; gap:12px; align-items:center}
-  .bothead svg{flex:0 0 auto}
-  .seatbadge{display:inline-block;margin-top:5px}
-  .botname{font-size:24px; white-space:nowrap; font-weight:900; letter-spacing:.5px}
-  .bottag{font-size:13.5px; color:var(--muted)}
-  .seatbadge{ font-size:12px; font-weight:900; letter-spacing:1px;
-    background:#0d1322; border:1px solid var(--line); border-radius:999px; padding:4px 10px}
-  .bigscore{font-size:74px; font-weight:900; line-height:1; margin:8px 0 2px}
-  .scorelabel{font-size:12px; letter-spacing:2px; color:var(--muted); font-weight:700}
-  .caplabel{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin:12px 0 5px; font-weight:700}
-  .pips{display:grid; grid-template-columns:repeat(24,1fr); gap:3px}
-  .pip{height:16px; border-radius:3px; background:#232c47}
-  .pip.full{background:currentColor}
-  .botstats{display:flex; gap:14px; margin-top:12px; font-size:14px; color:var(--muted)}
-  .botstats b{color:var(--ink); font-size:17px}
-  .ordercard{background:linear-gradient(180deg,#1d2745,var(--panel)); border:2px solid var(--line);
-    border-radius:18px; padding:14px 18px; text-align:center}
-  .ordertop{font-size:15px; letter-spacing:2.5px; color:var(--muted); font-weight:800}
-  .ordertop b{color:var(--amber); font-size:19px}
-  .orderfacts{display:flex; justify-content:center; gap:34px; margin:8px 0 4px}
-  .fact .k{font-size:11.5px; letter-spacing:2px; color:var(--muted); font-weight:800}
-  .fact .v{font-size:40px; font-weight:900; line-height:1.05}
-  .sizepips{display:flex; gap:5px; justify-content:center; margin-top:6px}
-  .sizepips i{width:26px; height:14px; border-radius:4px; background:#2a3352; display:block}
-  .sizepips i.on{background:var(--amber)}
-  .bids{display:grid; grid-template-columns:1fr 68px 1fr; gap:10px; align-items:stretch; margin-top:10px}
-  .bidcard{border-radius:14px; padding:10px 8px; background:#0d1322; border:2px solid var(--line)}
-  .bidcard .who{font-size:13px; font-weight:900; letter-spacing:1px}
-  .bidcard .bid{font-size:52px; font-weight:900; line-height:1.05}
-  .bidcard .note{font-size:13px; color:var(--muted); font-weight:700}
-  .bidcard.won{border-color:currentColor; box-shadow:inset 0 0 0 1px currentColor}
-  .bidvs{align-self:center; font-size:14px; line-height:1.25; font-weight:900; color:var(--muted)}
-  .winnerline{margin-top:11px; font-size:21px; font-weight:900}
-  .whyline{margin-top:5px; font-size:15.5px; color:#cdd7f5; min-height:42px}
-  .stripwrap{margin-top:13px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px 14px}
-  .striplabel{display:flex; justify-content:space-between; font-size:12.5px; letter-spacing:1.5px; color:var(--muted); font-weight:800; margin-bottom:6px}
-  .strip{display:grid; grid-template-columns:repeat(30,1fr); gap:4px; margin-bottom:5px}
-  .cell{height:22px; border-radius:5px; background:#232c47; font-size:11px; font-weight:800; color:#0b0e17;
-    display:flex; align-items:center; justify-content:center}
-  .cell.none{background:#39415e; color:#aeb9d8}
-  .cell.todo{background:#1a2138; color:#55638a; border:1px dashed #2e3a5f}
-  .cell.now{outline:3px solid #fff; outline-offset:1px}
-  .rules{margin-top:11px; text-align:center; font-size:15px; color:var(--muted); font-weight:700}
-  .rules b{color:var(--ink)}
-  .replay-hero{display:flex; align-items:center; gap:26px; background:var(--panel); border:2px solid var(--line);
-    border-radius:18px; padding:14px 22px; margin-bottom:12px}
-  .replay-hero .k{font-size:13px; letter-spacing:3px; color:var(--muted); font-weight:800}
-  .replay-hero .seedv{font-size:54px; font-weight:900; line-height:1}
-  .replay-hero .hashv{font-size:54px; font-weight:900; line-height:1; color:var(--teal)}
-  .replay-grid{display:grid; grid-template-columns:1fr 430px; gap:14px}
-  .panel{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 18px}
-  .panel h3{font-size:15px; letter-spacing:2px; color:var(--muted); margin-bottom:10px}
-  table{width:100%; border-collapse:collapse; font-size:16px}
-  th{font-size:12.5px; letter-spacing:1.5px; color:var(--muted); text-align:left; padding:6px 8px; border-bottom:2px solid var(--line)}
-  td{padding:7px 8px; border-bottom:1px solid #232c47; font-weight:700}
-  td.num,th.num{text-align:right}
-  .dot{display:inline-block; width:13px; height:13px; border-radius:4px; margin-right:9px; vertical-align:-1px}
-  .matrix td{text-align:center; font-size:14.5px; padding:6px 4px}
-  .matrix td.win{background:rgba(46,230,168,.16)} .matrix td.lose{background:rgba(255,93,143,.13)}
-  .bar-row{display:grid; grid-template-columns:150px 1fr 92px; gap:12px; align-items:center; margin:6px 0; font-size:16px; font-weight:800}
-  .bar{height:22px; background:#0d1322; border-radius:7px; position:relative; overflow:hidden}
-  .bar i{position:absolute; left:0; top:0; bottom:0; border-radius:7px}
-  pre.code{background:#0a0f1e; border:1px solid var(--line); border-radius:12px; padding:13px 16px;
-    font-family:ui-monospace,Consolas,monospace; font-size:14.5px; line-height:1.45; color:#c9f7e4; overflow:hidden}
-  textarea{width:100%; height:118px; background:#0a0f1e; color:#cdd7f5; border:1px solid var(--line);
-    border-radius:12px; padding:10px 12px; font-family:ui-monospace,Consolas,monospace; font-size:12.5px}
-  input[type=range]{width:100%; accent-color:var(--amber); height:28px}
-  .logtable{font-size:13.5px} .logtable td{padding:3.5px 7px}
-  .logtable tr.now td{background:rgba(255,176,46,.18)}
-  .devstrip{display:grid; grid-template-columns:1fr 300px; gap:14px; margin-top:12px}
-  #status{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  header{display:flex;align-items:center;gap:16px;padding:12px 24px 6px}
+  .logo{font-family:Georgia,"Times New Roman",serif;font-size:34px;white-space:nowrap;font-weight:900;letter-spacing:.5px;line-height:1}
+  .logo b{color:var(--red)} .logo span{color:var(--teal)}
+  .tagline{font-size:13px;color:var(--muted);margin-top:3px;font-weight:600;letter-spacing:.4px}
+  nav{display:flex;gap:7px;margin-left:auto}
+  nav button{background:var(--card);color:var(--muted);border:2px solid var(--line);border-radius:999px;
+    padding:8px 15px;font-size:14px;font-weight:800;cursor:pointer}
+  nav button.on{background:var(--ink);color:#fff6df;border-color:var(--ink)}
+  .seedchip{background:var(--ink);color:#fff6df;border-radius:12px;padding:6px 14px;text-align:right}
+  .seedchip .k{font-size:10px;letter-spacing:2px;color:#cbbf9e;font-weight:700}
+  .seedchip .v{font-size:20px;font-weight:800}
+  main{padding:4px 24px 12px;height:640px}
+  #status{position:absolute;left:-9999px}
+  button{font-family:inherit}
+  .btn{background:var(--card);border:2px solid var(--ink);color:var(--ink);border-radius:10px;
+    padding:7px 14px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .btn.primary{background:var(--red);border-color:#8f2b28;color:#fff;box-shadow:0 3px 0 #8f2b28}
+  select,input[type=number]{background:var(--card);border:2px solid var(--line);border-radius:10px;
+    padding:7px 10px;font-size:14px;font-weight:700;color:var(--ink)}
+  input[type=range]{accent-color:var(--red)}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:16px;
+    box-shadow:0 4px 0 rgba(29,36,64,.08)}
+  .stamp{display:inline-block;border:3px solid var(--red);color:var(--red);border-radius:8px;
+    padding:2px 10px;font-weight:900;letter-spacing:1.5px;transform:rotate(-3deg);font-size:14px}
+  .stamp.teal{border-color:var(--teal);color:var(--teal)}
+  table{border-collapse:collapse;width:100%}
+  th{font-size:11px;letter-spacing:1.5px;color:var(--muted);text-align:left;padding:4px 8px}
+  td{padding:5px 8px;font-size:14px;border-top:1px solid #eadfc4}
+  .win-row{background:#fdf3d7}
+  pre{background:var(--ink);color:#d9f2e4;border-radius:12px;padding:12px 14px;font-size:12.5px;
+    line-height:1.45;overflow:hidden}
+  .h-title{font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:900;line-height:1.05}
+  .sub{color:var(--muted);font-weight:600;font-size:14px}
 </style>
 </head>
 <body>
 <div id="stage">
   <header>
     <div>
-      <div class="logo">BOT<b>ARENA</b><span>.</span></div>
-      <div class="tagline">Sealed-bid delivery duels for autonomous bots — watch, replay, compare versions.</div>
+      <div class="logo">BOT<b>ARENA</b> <span>· auction house</span></div>
+      <div class="tagline">SEALED BIDS · 30 ORDERS × 2 SEATS · LOWEST VALID BID WINS · SEAT A TAKES TIES</div>
     </div>
     <nav id="tabs"></nav>
     <div class="seedchip"><div class="k">SEED · DUEL-LOG HASH</div><div class="v mono" id="seedchip">—</div></div>

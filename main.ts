@@ -1,5 +1,5 @@
 // BotArena entry program (Node 22, standard library only). The app is this directory's
-// game/ folder: static files a desktop browser loads offline — a replayable sealed-bid
+// game/ folder: static files a desktop browser loads offline — a auction-house replayable sealed-bid
 // duel arena for autonomous bots (30 delivery orders, 24 capacity, cost 3/unit, lowest
 // valid bid wins, seats swapped for leg 2), with arena, replay, round-robin leaderboard,
 // version comparison and developer screens over one deterministic engine.
