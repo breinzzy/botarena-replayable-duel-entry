@@ -1,13 +1,13 @@
-// BotArena auction-house UI: five screens over one deterministic sealed-bid engine.
-// Arena (live duel), Replay (from seed, step every order), Leaderboard (round-robin
-// league), Versions (v1 vs v2 diff), Developer (bot interface + JSON log export/import).
-// Every number on screen comes from a real duel log; nothing here is a mock-up.
+// BotArena gladiators UI: five screens over one deterministic sealed-bid engine.
+// Arena (live robot duel), Replay (from seed, step every order), League (round-robin
+// bracket + podium), Versions (champion v1 vs v2), Developer (bot interface + JSON
+// duel-log export/import). Every number on screen comes from a real duel log.
 
 import { runDuel, DUEL_RULES } from './engine-sealed-bid-duel.js';
 import { BUILT_IN_BOTS, TAKTIK_V1, botById } from './bots-sprint-marge-taktik-zufall.js';
 import { runRoundRobinLeague } from './leaderboard-round-robin.js';
 import { compareBotVersions } from './version-comparison-diff.js';
-import { BOT_INTERFACE_EXAMPLE, exportDuelLogJson, downloadDuelLog, importDuelLogJson } from './developer-bot-interface.js';
+import { BOT_INTERFACE_EXAMPLE, downloadDuelLog, importDuelLogJson } from './developer-bot-interface.js';
 
 const params = new URLSearchParams(location.search);
 const state = {
@@ -15,12 +15,8 @@ const state = {
   botAId: params.get('a') || 'taktik',
   botBId: params.get('b') || 'marge',
   seed: Number(params.get('seed') || 777),
-  step: Number(params.get('step') || 37), // orders revealed, 0..60 across both legs
-  playing: false,
-  timer: null,
-  league: null,
-  versions: null,
-  importNote: '',
+  step: Number(params.get('step') || 37),
+  playing: false, timer: null, league: null, versions: null, importNote: '',
 };
 if (state.screen === 'league') state.screen = 'leaderboard';
 state.log = runDuel(botById(state.botAId), botById(state.botBId), state.seed);
@@ -29,51 +25,57 @@ if (state.screen === 'replay' && !params.get('step')) state.step = 45;
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** A big auction-house bidder character per bot, drawn in its own colour. */
-export function bidderFigure(bot, size = 190) {
+/** A battle robot gladiator per bot: armoured body, weapon arm, glowing core. */
+export function gladiator(bot, size = 300, flip = false, hurt = false) {
   const c = bot.color;
-  const eyes = {
-    sprint: '<circle cx="42" cy="52" r="6"/><circle cx="78" cy="52" r="6"/>',
-    marge: '<rect x="32" y="46" width="20" height="10" rx="5"/><rect x="68" y="46" width="20" height="10" rx="5"/>',
-    taktik: '<circle cx="42" cy="52" r="6"/><path d="M68 52h20" stroke-width="6" stroke-linecap="round"/>',
-    'zufall-fix': '<path d="M34 44l16 16M50 44L34 60" stroke-width="6" stroke-linecap="round"/><circle cx="78" cy="52" r="6"/>',
-    sniper: '<circle cx="42" cy="52" r="6"/><circle cx="78" cy="52" r="11" fill="none" stroke-width="5"/>',
-    banker: '<path d="M32 52q10-9 20 0M68 52q10-9 20 0" fill="none" stroke-width="6" stroke-linecap="round"/>',
-  }[bot.id] || '<circle cx="42" cy="52" r="6"/><circle cx="78" cy="52" r="6"/>';
-  const hat = {
-    sprint: '<path d="M28 34q32-26 64 0l4 8H24z"/>',
-    marge: '<rect x="30" y="8" width="60" height="26" rx="6"/><rect x="18" y="30" width="84" height="9" rx="4"/>',
-    taktik: '<path d="M24 36a36 30 0 0 1 72 0z"/><rect x="56" y="2" width="8" height="16" rx="4"/>',
-    'zufall-fix': '<path d="M30 36l14-28 16 18 14-24 16 34z"/>',
-    sniper: '<path d="M26 36q34-30 68 0l14 4q-48 12-96 0z"/>',
-    banker: '<rect x="34" y="2" width="52" height="34" rx="4"/><rect x="20" y="32" width="80" height="9" rx="4"/>',
+  const weapon = {
+    sprint: '<path d="M168 96l44-34 8 10-40 38z"/><circle cx="216" cy="66" r="9"/>',
+    marge: '<rect x="166" y="52" width="16" height="58" rx="7"/><rect x="152" y="34" width="44" height="26" rx="8"/>',
+    taktik: '<path d="M166 108l52-52 10 10-52 52z"/><path d="M218 46l14 14-10 10-14-14z"/>',
+    'zufall-fix': '<circle cx="196" cy="72" r="26" fill="none" stroke-width="10"/><circle cx="196" cy="72" r="7"/>',
+    sniper: '<rect x="164" y="84" width="66" height="13" rx="6"/><rect x="196" y="70" width="10" height="16" rx="3"/><circle cx="234" cy="90" r="7"/>',
+    banker: '<path d="M162 60h52v44q0 30-26 40q-26-10-26-40z"/>',
+  }[bot.id] || '<rect x="166" y="60" width="16" height="52" rx="7"/>';
+  const crest = {
+    sprint: '<path d="M62 30q38-30 76 0l-8 14H70z"/>',
+    marge: '<path d="M58 34l14-26 12 18 16-24 16 24 12-18 14 26z"/>',
+    taktik: '<rect x="94" y="0" width="12" height="34" rx="6"/><path d="M60 36a40 34 0 0 1 80 0z"/>',
+    'zufall-fix': '<path d="M62 36l20-32 14 22 18-30 12 26 16-16 4 30z"/>',
+    sniper: '<path d="M56 38q44-36 88 0l18 6q-62 16-124 0z"/>',
+    banker: '<rect x="66" y="2" width="68" height="36" rx="6"/><rect x="52" y="34" width="96" height="11" rx="5"/>',
   }[bot.id] || '';
-  return `<svg width="${size}" height="${size * 1.25}" viewBox="0 0 120 150" aria-label="${esc(bot.name)}">
-    <ellipse cx="60" cy="144" rx="42" ry="6" fill="rgba(29,36,64,.16)"/>
-    <path d="M26 150v-34q0-22 34-22t34 22v34z" fill="${c}"/>
-    <path d="M26 128h68v10H26z" fill="rgba(29,36,64,.28)"/>
-    <circle cx="60" cy="116" r="7" fill="#fffaf0"/>
-    <rect x="22" y="34" width="76" height="64" rx="20" fill="#fffaf0" stroke="${c}" stroke-width="6"/>
-    <g fill="#1d2440" stroke="#1d2440">${eyes}</g>
-    <path d="M44 78q16 10 32 0" fill="none" stroke="#1d2440" stroke-width="6" stroke-linecap="round"/>
-    <g fill="${c}">${hat}</g>
+  return `<svg width="${size}" height="${size * 1.08}" viewBox="0 0 240 260"
+    style="${flip ? 'transform:scaleX(-1);' : ''}${hurt ? 'filter:saturate(.55) brightness(.8);' : ''}"
+    aria-label="${esc(bot.name)} gladiator">
+    <ellipse cx="118" cy="250" rx="86" ry="10" fill="rgba(0,0,0,.5)"/>
+    <path d="M78 168l-16 74h30l14-58z" fill="#232a55"/><path d="M140 168l20 74h-30l-16-58z" fill="#1a2047"/>
+    <rect x="52" y="236" width="44" height="14" rx="6" fill="${c}"/><rect x="128" y="236" width="46" height="14" rx="6" fill="${c}"/>
+    <path d="M58 92q42-20 84 0l10 84q-52 18-104 0z" fill="${c}"/>
+    <path d="M58 92q42-20 84 0l3 26q-45-16-90 0z" fill="rgba(255,255,255,.35)"/>
+    <circle cx="100" cy="138" r="21" fill="#0d1026"/><circle cx="100" cy="138" r="13" fill="#fff"/>
+    <circle cx="100" cy="138" r="7" fill="${c}"/>
+    <path d="M56 104L22 158l20 14 30-48z" fill="#232a55"/><circle cx="30" cy="168" r="17" fill="${c}"/>
+    <path d="M144 100l34-8 6 22-36 12z" fill="#232a55"/>
+    <g fill="${c}" stroke="${c}">${weapon}</g>
+    <rect x="58" y="30" width="84" height="66" rx="20" fill="#171b3d" stroke="${c}" stroke-width="7"/>
+    <rect x="72" y="54" width="56" height="15" rx="7" fill="${hurt ? '#ff4655' : c}"/>
+    <path d="M80 84h40" stroke="${c}" stroke-width="7" stroke-linecap="round"/>
+    <g fill="${c}">${crest}</g>
+    ${hurt ? '<path d="M40 60l22 18M62 60L40 78" stroke="#ff4655" stroke-width="8" stroke-linecap="round"/>' : ''}
   </svg>`;
 }
 
-/** Score/capacity prefix after `step` revealed orders (leg 2 seats are swapped). */
 export function prefixState(log, step) {
   const legIndex = step > 30 ? 1 : 0;
   const leg = log.legs[legIndex];
   const revealed = Math.min(step - legIndex * 30, 30);
-  const done = leg.entries.slice(0, revealed);
-  const last = done[done.length - 1];
-  const botSeatA = botById(leg.seatA);
-  const botSeatB = botById(leg.seatB);
+  const last = leg.entries.slice(0, revealed).pop();
   const leg1 = log.legs[0];
   const baseA = legIndex === 1 ? (leg.seatA === log.botA ? leg1.scoreA : leg1.scoreB) : 0;
   const baseB = legIndex === 1 ? (leg.seatB === log.botA ? leg1.scoreA : leg1.scoreB) : 0;
   return {
-    legIndex, leg, revealed, last, botSeatA, botSeatB,
+    legIndex, leg, revealed, last,
+    botSeatA: botById(leg.seatA), botSeatB: botById(leg.seatB),
     scoreA: baseA + (last ? last.scoreA : 0),
     scoreB: baseB + (last ? last.scoreB : 0),
     capacityA: last ? last.capacityA : DUEL_RULES.startCapacity,
@@ -81,49 +83,33 @@ export function prefixState(log, step) {
   };
 }
 
-function capacityCrates(left, color) {
-  let cells = '';
-  for (let i = 0; i < DUEL_RULES.startCapacity; i++) {
-    cells += `<span style="display:inline-block;width:13px;height:13px;margin:1px;border-radius:3px;
-      background:${i < left ? color : '#e4d5b0'};border:1px solid rgba(29,36,64,.25)"></span>`;
+function crowd() {
+  let dots = '';
+  const cols = ['#2b3a8f', '#3a2a6e', '#232a55', '#4c3a8f', '#1d2a6e'];
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 64; i++) {
+      const x = 8 + i * 20 + (row % 2) * 9;
+      const y = 6 + row * 17;
+      dots += `<circle cx="${x}" cy="${y}" r="6.5" fill="${cols[(i * 7 + row * 3) % cols.length]}"/>`;
+    }
   }
-  return `<div style="line-height:1">${cells}</div>`;
+  return `<svg width="1232" height="42" style="display:block;opacity:.9">${dots}</svg>`;
 }
 
-function bidderPanel(bot, seat, score, capacity, entry, isWinner) {
-  const bid = seat === 'A' ? entry?.bidA : entry?.bidB;
-  const valid = seat === 'A' ? entry?.validA : entry?.validB;
-  const paddle = entry
-    ? (bid == null ? 'PASS' : String(bid))
-    : '—';
-  return `<div class="card" style="flex:1;padding:14px 18px;position:relative;
-      ${isWinner ? `border:3px solid ${bot.color};box-shadow:0 6px 0 ${bot.color}` : ''}">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div>
-        <div style="font-size:12px;font-weight:900;letter-spacing:2px;color:${bot.color}">
-          SEAT ${seat}${seat === 'A' ? ' · TIE PRIORITY' : ''}</div>
-        <div style="font-family:Georgia,serif;font-size:38px;font-weight:900;line-height:1">${esc(bot.name)}</div>
-        <div class="sub">${esc(bot.tagline)}</div>
-      </div>
-      <div style="text-align:right">
-        <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">SCORE</div>
-        <div class="mono" style="font-size:52px;font-weight:900;line-height:1">${score}</div>
-      </div>
+function hpBar(bot, seat, score, capacity, maxScore) {
+  const pct = Math.max(4, Math.min(100, (score / Math.max(maxScore, 1)) * 100));
+  return `<div style="flex:1">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <span style="font-size:26px;font-weight:900;font-style:italic;color:${bot.color};
+        text-shadow:0 2px 0 #000">${esc(bot.name)}
+        <span style="font-size:12px;color:var(--muted);font-style:normal;letter-spacing:1.5px">
+        SEAT ${seat}${seat === 'A' ? ' · TIE PRIORITY' : ''}</span></span>
+      <span class="mono" style="font-size:34px;font-weight:900">${score}</span>
     </div>
-    <div style="display:flex;align-items:flex-end;gap:14px;margin-top:2px">
-      ${bidderFigure(bot, 132)}
-      <div style="flex:1">
-        <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">SEALED BID</div>
-        <div class="mono" style="display:inline-block;background:${valid ? bot.color : '#cbbf9e'};color:#fff;
-          font-size:44px;font-weight:900;border-radius:14px;padding:2px 20px;transform:rotate(-2deg);
-          box-shadow:0 4px 0 rgba(29,36,64,.35)">${paddle}</div>
-        ${entry && bid != null && !valid ? '<div style="color:var(--red);font-weight:800;margin-top:4px">invalid bid</div>' : ''}
-        <div style="margin-top:10px;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">
-          CAPACITY LEFT · ${capacity}/${DUEL_RULES.startCapacity}</div>
-        ${capacityCrates(capacity, bot.color)}
-      </div>
-      ${isWinner ? '<span class="stamp teal" style="position:absolute;right:16px;bottom:14px">WINS ORDER</span>' : ''}
-    </div>
+    <div style="height:20px;background:#0a0d24;border:2px solid var(--line);border-radius:10px;overflow:hidden">
+      <div style="height:100%;width:${pct}%;background:${bot.color}"></div></div>
+    <div class="sub" style="margin-top:3px">capacity armour <b class="mono" style="color:var(--txt)">
+      ${capacity}/${DUEL_RULES.startCapacity}</b> · ${esc(bot.tagline)}</div>
   </div>`;
 }
 
@@ -134,11 +120,11 @@ function orderStrip(log, step) {
       const n = li * 30 + i + 1;
       const shown = n <= step;
       const winnerBot = e.winnerSeat ? botById(e.winnerSeat === 'A' ? leg.seatA : leg.seatB) : null;
-      cells += `<span title="order ${n}" style="display:inline-flex;align-items:center;justify-content:center;
-        width:17px;height:22px;margin:1px;border-radius:4px;font-size:10px;font-weight:800;
-        background:${shown && winnerBot ? winnerBot.color : shown ? '#d8c69c' : '#efe0c3'};
-        color:${shown && winnerBot ? '#fff' : '#a08c5f'};
-        ${n === step ? 'outline:3px solid var(--ink)' : ''}">${e.size}</span>`;
+      cells += `<span style="display:inline-flex;align-items:center;justify-content:center;width:17px;height:21px;
+        margin:1px;border-radius:4px;font-size:10px;font-weight:800;
+        background:${shown && winnerBot ? winnerBot.color : shown ? '#3a4176' : '#1a2047'};
+        color:${shown && winnerBot ? '#0d1026' : '#5a639e'};
+        ${n === step ? 'outline:3px solid #fff' : ''}">${e.size}</span>`;
     });
     if (li === 0) cells += '<span style="display:inline-block;width:10px"></span>';
   });
@@ -148,7 +134,7 @@ function orderStrip(log, step) {
 function controlsHtml() {
   const opts = (sel) => BUILT_IN_BOTS.map((b) =>
     `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
-  return `<div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;flex-wrap:wrap">
+  return `<div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:9px;flex-wrap:wrap">
     <select id="botA" aria-label="Bot A">${opts(state.botAId)}</select>
     <span style="font-weight:900;color:var(--muted)">vs</span>
     <select id="botB" aria-label="Bot B">${opts(state.botBId)}</select>
@@ -156,9 +142,9 @@ function controlsHtml() {
       <input id="seed" type="number" value="${state.seed}" style="width:90px"></label>
     <button class="btn" id="restart">↺ restart</button>
     <button class="btn" id="back">◀ step</button>
-    <button class="btn primary" id="play">${state.playing ? '❚❚ pause' : '▶ play'}</button>
+    <button class="btn primary" id="play">${state.playing ? '❚❚ pause' : '▶ fight'}</button>
     <button class="btn" id="fwd">step ▶</button>
-    <input id="scrub" type="range" min="0" max="60" value="${state.step}" style="width:240px" aria-label="Scrub orders">
+    <input id="scrub" type="range" min="0" max="60" value="${state.step}" style="width:220px" aria-label="Scrub orders">
     <span class="mono" style="font-weight:800">order ${state.step}/60</span>
   </div>`;
 }
@@ -168,37 +154,66 @@ function duelScreen(replay) {
   const p = prefixState(log, state.step);
   const e = p.last;
   const order = e || log.orders[0];
+  const maxScore = Math.max(p.scoreA, p.scoreB, 60);
+  const winnerBot = e?.winnerSeat ? (e.winnerSeat === 'A' ? p.botSeatA : p.botSeatB) : null;
+  const bidTxt = (bid) => (bid == null ? 'PASS' : String(bid));
   const finalNote = state.step >= 60
-    ? `<span class="stamp">${log.winner === 'draw' ? 'DRAW' : `${esc(botById(log.winner).name)} WINS THE DUEL`} ${log.totalA}–${log.totalB}</span>`
-    : '';
+    ? `<span class="stamp">🏆 ${log.winner === 'draw' ? 'DRAW' : `${esc(botById(log.winner).name)} WINS`} ${log.totalA}–${log.totalB}</span>` : '';
   app.innerHTML = `
-  <div style="display:flex;align-items:baseline;gap:16px">
-    <div class="h-title">${replay ? 'Replay from seed' : 'The live duel'}</div>
-    <div class="sub">leg ${p.legIndex + 1} of 2 · seats ${p.legIndex ? 'swapped' : 'as drawn'} ·
-      order ${Math.max(p.revealed, 1)} of 30 · every bid sealed, lowest valid wins</div>
-    <div style="margin-left:auto">${finalNote}</div>
+  ${crowd()}
+  <div style="display:flex;gap:26px;align-items:flex-start;margin-top:-6px">
+    ${hpBar(p.botSeatA, 'A', p.scoreA, p.capacityA, maxScore)}
+    <div style="text-align:center;padding-top:2px">
+      <div style="font-size:30px;font-weight:900;font-style:italic;color:var(--amber);
+        text-shadow:0 3px 0 #000">VS</div>
+      <div class="sub" style="font-size:12px">leg ${p.legIndex + 1}/2 · order ${Math.max(p.revealed, 1)}/30</div>
+    </div>
+    ${hpBar(p.botSeatB, 'B', p.scoreB, p.capacityB, maxScore)}
   </div>
-  <div style="display:flex;gap:14px;margin-top:8px">
-    ${bidderPanel(p.botSeatA, 'A', p.scoreA, p.capacityA, e, e?.winnerSeat === 'A')}
-    <div class="card" style="width:252px;padding:14px;text-align:center;background:var(--ink);color:#fff6df;border-color:var(--ink)">
-      <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:#cbbf9e">DELIVERY ORDER</div>
-      <div style="font-size:64px;line-height:1.05">${'📦'.repeat(Math.min(order.size, 5))}</div>
-      <div class="mono" style="font-size:30px;font-weight:900">${order.size} units</div>
-      <div style="margin-top:8px;font-size:14px">price ceiling <b class="mono" style="font-size:22px">${order.ceiling}</b> pts</div>
-      <div style="font-size:14px;color:#cbbf9e">cost ${DUEL_RULES.costPerUnit}/unit = <b class="mono">${order.cost}</b> · bid must beat cost</div>
-      <div style="margin-top:10px;border-top:1px dashed #cbbf9e;padding-top:8px;font-size:13px;line-height:1.45">
-        ${e ? esc(e.why) : 'Press play: both bots bid blind, then the seals break.'}
-      </div>
-      ${replay ? `<div class="mono" style="margin-top:10px;font-size:15px;font-weight:800">
+  <div style="position:relative;height:352px">
+    <svg width="1232" height="352" style="position:absolute;inset:0">
+      <polygon points="180,0 330,0 470,352 60,352" fill="rgba(255,240,190,.10)"/>
+      <polygon points="900,0 1050,0 1170,352 760,352" fill="rgba(190,220,255,.10)"/>
+      <ellipse cx="616" cy="322" rx="520" ry="30" fill="rgba(76,201,255,.13)"/>
+      <ellipse cx="616" cy="322" rx="520" ry="30" fill="none" stroke="rgba(76,201,255,.5)" stroke-width="3"/>
+      <ellipse cx="616" cy="322" rx="330" ry="19" fill="none" stroke="rgba(255,176,46,.55)" stroke-width="3"/>
+      ${winnerBot ? `<line x1="${e.winnerSeat === 'A' ? 430 : 802}" y1="118" x2="${e.winnerSeat === 'A' ? 760 : 472}" y2="118"
+        stroke="${winnerBot.color}" stroke-width="9" stroke-linecap="round" opacity=".9"/>
+        <circle cx="${e.winnerSeat === 'A' ? 770 : 462}" cy="118" r="30" fill="${winnerBot.color}" opacity=".35"/>
+        <circle cx="${e.winnerSeat === 'A' ? 770 : 462}" cy="118" r="15" fill="#fff"/>` : ''}
+    </svg>
+    <div style="position:absolute;left:120px;bottom:6px">${gladiator(p.botSeatA, 300, false, e?.winnerSeat === 'B')}</div>
+    <div style="position:absolute;right:120px;bottom:6px">${gladiator(p.botSeatB, 300, true, e?.winnerSeat === 'A')}</div>
+    <div class="card" style="position:absolute;left:50%;top:8px;transform:translateX(-50%);
+      width:330px;padding:12px 16px;text-align:center">
+      <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">
+        ${replay ? 'REPLAY · SEALED BIDS REVEALED' : 'DELIVERY ORDER AT STAKE'}</div>
+      <div style="font-size:30px;line-height:1.15">${'📦'.repeat(Math.min(order.size, 5))}
+        <b class="mono">${order.size}u</b></div>
+      <div style="font-size:14px">ceiling <b class="mono" style="font-size:20px">${order.ceiling}</b> ·
+        cost <b class="mono">${order.cost}</b> · lowest valid bid strikes</div>
+      ${e ? `<div style="display:flex;justify-content:center;gap:12px;margin-top:7px">
+        <span class="mono" style="background:${p.botSeatA.color};color:#0d1026;font-weight:900;
+          font-size:24px;border-radius:10px;padding:1px 14px">${bidTxt(e.bidA)}</span>
+        <span style="align-self:center;font-weight:900;color:var(--muted)">vs</span>
+        <span class="mono" style="background:${p.botSeatB.color};color:#0d1026;font-weight:900;
+          font-size:24px;border-radius:10px;padding:1px 14px">${bidTxt(e.bidB)}</span></div>
+      <div style="font-size:13px;margin-top:7px;line-height:1.4">${esc(e.why)}</div>` :
+      '<div style="font-size:13px;margin-top:7px">Both gladiators bid blind. Press fight.</div>'}
+      ${replay ? `<div class="mono" style="margin-top:8px;font-size:16px;font-weight:900">
         seed ${log.seed} · hash #${log.hash}</div>
-        <div style="font-size:12px;color:#cbbf9e">same seed + same bots = identical log, every time</div>` : ''}
+        <div class="sub" style="font-size:12px">same seed + same bots = identical duel log</div>` : ''}
+      ${finalNote ? `<div style="margin-top:8px">${finalNote}</div>` : ''}
     </div>
-    ${bidderPanel(p.botSeatB, 'B', p.scoreB, p.capacityB, e, e?.winnerSeat === 'B')}
+    ${e && winnerBot ? `<div style="position:absolute;${e.winnerSeat === 'A' ? 'right:330px' : 'left:330px'};top:24px;
+      font-size:52px;font-weight:900;font-style:italic;color:${winnerBot.color};
+      text-shadow:0 4px 0 #000;transform:rotate(-6deg)">+${e.earned}</div>` : ''}
   </div>
-  <div class="card" style="margin-top:12px;padding:10px 14px">
-    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">
-      <span>LEG 1 — 30 ORDERS</span><span>cell = order size · colour = winner</span><span>LEG 2 — SEATS SWAPPED</span>
-    </div>
+  <div class="card" style="padding:8px 14px">
+    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;
+      letter-spacing:2px;color:var(--muted)">
+      <span>LEG 1 — 30 ORDERS</span><span>cell = order size · colour = winner</span>
+      <span>LEG 2 — SEATS SWAPPED</span></div>
     ${orderStrip(log, state.step)}
   </div>
   ${controlsHtml()}`;
@@ -209,16 +224,14 @@ function leaderboardScreen() {
   state.league = state.league || runRoundRobinLeague();
   const { ranked, matrix, duels } = state.league;
   const podium = [ranked[1], ranked[0], ranked[2]];
-  const heights = [86, 118, 64];
   const medals = ['🥈', '🏆', '🥉'];
   const rows = ranked.map((r, i) => `<tr class="${i === 0 ? 'win-row' : ''}">
     <td class="mono" style="font-weight:900;font-size:17px">${i + 1}</td>
-    <td><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${r.bot.color};vertical-align:-2px"></span>
+    <td><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${r.bot.color}"></span>
       <b style="font-size:16px">${esc(r.bot.name)}</b> <span class="sub">${esc(r.bot.tagline)}</span></td>
     <td class="mono">${r.wins}W · ${r.draws}D · ${r.losses}L</td>
     <td class="mono" style="font-weight:900;font-size:17px">${r.leaguePoints} pts</td>
-    <td class="mono">avg ${r.averageScore.toFixed(1)}</td>
-    <td class="mono">${r.ordersWon} orders</td></tr>`).join('');
+    <td class="mono">avg ${r.averageScore.toFixed(1)}</td></tr>`).join('');
   const head = BUILT_IN_BOTS.map((b) => `<th style="text-align:center">${esc(b.name.split(' ')[0])}</th>`).join('');
   const matrixRows = BUILT_IN_BOTS.map((a) => `<tr><td><b>${esc(a.name)}</b></td>${
     BUILT_IN_BOTS.map((b) => a.id === b.id
@@ -226,33 +239,35 @@ function leaderboardScreen() {
       : `<td class="mono" style="text-align:center">${matrix[a.id][b.id].wins}-${matrix[a.id][b.id].draws}-${matrix[a.id][b.id].losses}</td>`).join('')
   }</tr>`).join('');
   app.innerHTML = `
-  <div style="display:flex;align-items:baseline;gap:16px">
-    <div class="h-title">League leaderboard</div>
+  <div style="display:flex;align-items:baseline;gap:16px;margin-top:6px">
+    <div class="h-title">Gladiator league</div>
     <div class="sub">round-robin · every pair duels on 12 seeds, both seat orders · ${duels} duels · 3 pts a win, 1 a draw</div>
   </div>
   <div style="display:flex;gap:14px;margin-top:8px">
-    <div class="card" style="flex:1.25;padding:12px 16px">
-      <div style="display:flex;align-items:flex-end;justify-content:center;gap:18px;height:196px">
-        ${podium.map((r, i) => `<div style="text-align:center;width:150px">
-          <div style="font-size:30px">${medals[i]}</div>
-          ${bidderFigure(r.bot, i === 1 ? 82 : 66)}
-          <div style="font-family:Georgia,serif;font-weight:900;font-size:${i === 1 ? 24 : 19}px">${esc(r.bot.name)}</div>
-          <div class="mono" style="font-weight:800;color:var(--muted)">${r.leaguePoints} pts · ${r.wins}W</div>
-          <div style="height:${heights[i] * 0.42}px;background:${r.bot.color};border-radius:10px 10px 0 0;margin-top:6px;
-            display:flex;align-items:center;justify-content:center;color:#fff;font-family:Georgia,serif;
-            font-size:30px;font-weight:900">${[2, 1, 3][i]}</div>
+    <div class="card" style="flex:1.15;padding:12px 16px">
+      <div style="display:flex;align-items:flex-end;justify-content:center;gap:14px;height:330px">
+        ${podium.map((r, i) => `<div style="text-align:center;width:158px">
+          <div style="font-size:32px">${medals[i]}</div>
+          ${gladiator(r.bot, i === 1 ? 168 : 132)}
+          <div style="font-weight:900;font-style:italic;font-size:${i === 1 ? 26 : 20}px;color:${r.bot.color}">${esc(r.bot.name)}</div>
+          <div class="mono sub">${r.leaguePoints} pts · ${r.wins}W</div>
+          <div style="height:${[44, 66, 32][i]}px;background:${r.bot.color};border-radius:10px 10px 0 0;margin-top:6px;
+            display:flex;align-items:center;justify-content:center;color:#0d1026;
+            font-size:32px;font-weight:900;font-style:italic">${[2, 1, 3][i]}</div>
         </div>`).join('')}
       </div>
-      <div style="text-align:center;margin-top:8px" class="sub">
-        <b>SPRINT</b> takes the league on volume; <b>MARGE</b> posts the fattest average score (139.4).
-        Capacity is the scarce currency — margin per unit decides.</div>
+      <div class="sub" style="text-align:center;margin-top:10px">
+        <b style="color:var(--txt)">SPRINT</b> takes the crown on volume;
+        <b style="color:var(--txt)">MARGE</b> lands the heaviest average hits (139.4).
+        Capacity armour is scarce — margin per unit wins wars.</div>
     </div>
-    <div style="flex:1.6;display:flex;flex-direction:column;gap:12px">
+    <div style="flex:1.55;display:flex;flex-direction:column;gap:12px">
       <div class="card" style="padding:10px 14px">
-        <table><tr><th>#</th><th>BOT</th><th>W-D-L</th><th>POINTS</th><th>AVG SCORE</th><th>ORDERS WON</th></tr>${rows}</table>
+        <table><tr><th>#</th><th>GLADIATOR</th><th>W-D-L</th><th>POINTS</th><th>AVG SCORE</th></tr>${rows}</table>
       </div>
       <div class="card" style="padding:10px 14px">
-        <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">HEAD-TO-HEAD · W-D-L, BOTH SEAT ORDERS</div>
+        <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">
+          HEAD-TO-HEAD · W-D-L, BOTH SEAT ORDERS</div>
         <table><tr><th></th>${head}</tr>${matrixRows}</table>
       </div>
     </div>
@@ -264,43 +279,43 @@ function versionsScreen() {
   const v = state.versions;
   const maxScore = Math.max(...v.perOpponent.map((o) => o.scoreY));
   const bars = v.perOpponent.map((o) => `
-    <div style="margin:10px 0">
+    <div style="margin:9px 0">
       <div style="display:flex;justify-content:space-between;font-weight:800">
         <span>vs ${esc(o.opponent.name)}</span>
         <span class="mono">${o.scoreX} → ${o.scoreY} <span style="color:var(--teal)">(+${o.diff})</span></span></div>
-      <div style="height:16px;background:#e4d5b0;border-radius:8px;margin:3px 0">
-        <div style="height:100%;width:${(o.scoreX / maxScore) * 100}%;background:#9aa3b8;border-radius:8px"></div></div>
-      <div style="height:16px;background:#e4d5b0;border-radius:8px">
+      <div style="height:15px;background:#0a0d24;border-radius:8px;margin:3px 0">
+        <div style="height:100%;width:${(o.scoreX / maxScore) * 100}%;background:#5a639e;border-radius:8px"></div></div>
+      <div style="height:15px;background:#0a0d24;border-radius:8px">
         <div style="height:100%;width:${(o.scoreY / maxScore) * 100}%;background:var(--teal);border-radius:8px"></div></div>
     </div>`).join('');
-  const changed = [...v.changedOrders].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 7)
+  const changed = [...v.changedOrders].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 6)
     .map((c) => `<tr><td class="mono">${esc(c.opponent)}</td><td class="mono">seed ${c.seed}</td>
       <td class="mono">leg ${c.leg} #${c.order}</td><td class="mono">${c.size}u · ceil ${c.ceiling}</td>
       <td class="mono">${c.bidX ?? 'pass'} → ${c.bidY ?? 'pass'}</td>
       <td class="mono" style="font-weight:900;color:${c.delta >= 0 ? 'var(--teal)' : 'var(--red)'}">
         ${c.delta >= 0 ? '+' : ''}${c.delta}</td></tr>`).join('');
   app.innerHTML = `
-  <div style="display:flex;align-items:baseline;gap:16px">
-    <div class="h-title">Version comparison</div>
-    <div class="sub">same 3 opponents, same 8 seeds, both seat orders — only the bot changed</div>
+  <div style="display:flex;align-items:baseline;gap:16px;margin-top:6px">
+    <div class="h-title">Champion upgrade: v1 → v2</div>
+    <div class="sub">same 3 opponents, same 8 seeds, both seat orders — only the gladiator changed</div>
   </div>
   <div style="display:flex;gap:14px;margin-top:8px">
-    <div class="card" style="flex:1;padding:16px 20px;text-align:center">
-      <div style="display:flex;justify-content:center;gap:26px;align-items:flex-end">
-        <div>${bidderFigure(TAKTIK_V1, 96)}
-          <div style="font-family:Georgia,serif;font-weight:900;font-size:22px;color:var(--muted)">TAKTIK v1</div>
+    <div class="card" style="flex:1;padding:14px 20px;text-align:center">
+      <div style="display:flex;justify-content:center;gap:18px;align-items:flex-end">
+        <div>${gladiator(TAKTIK_V1, 150, false, true)}
+          <div style="font-weight:900;font-style:italic;font-size:22px;color:var(--muted)">TAKTIK v1</div>
           <div class="sub">flat cost+4</div>
-          <div class="mono" style="font-size:44px;font-weight:900;color:var(--muted)">${v.totalX}</div></div>
-        <div style="font-family:Georgia,serif;font-size:40px;font-weight:900;color:var(--red);padding-bottom:70px">→</div>
-        <div>${bidderFigure(botById('taktik'), 118)}
-          <div style="font-family:Georgia,serif;font-weight:900;font-size:26px">TAKTIK v2</div>
+          <div class="mono" style="font-size:42px;font-weight:900;color:var(--muted)">${v.totalX}</div></div>
+        <div style="font-size:44px;font-weight:900;color:var(--amber);padding-bottom:86px">➜</div>
+        <div>${gladiator(botById('taktik'), 186)}
+          <div style="font-weight:900;font-style:italic;font-size:27px;color:var(--teal)">TAKTIK v2 👑</div>
           <div class="sub">capacity-pressure adaptive</div>
-          <div class="mono" style="font-size:56px;font-weight:900;color:var(--teal)">${v.totalY}</div></div>
+          <div class="mono" style="font-size:54px;font-weight:900;color:var(--teal)">${v.totalY}</div></div>
       </div>
-      <span class="stamp teal">+${v.diff} POINTS · ${v.changedOrders.length} OF 1440 ORDERS CHANGED</span>
-      <div style="text-align:left;margin-top:14px">${bars}</div>
+      <span class="stamp">+${v.diff} POINTS · ${v.changedOrders.length} OF 1440 ORDERS CHANGED</span>
+      <div style="text-align:left;margin-top:12px">${bars}</div>
     </div>
-    <div style="flex:1.15;display:flex;flex-direction:column;gap:12px">
+    <div style="flex:1.12;display:flex;flex-direction:column;gap:12px">
       <div class="card" style="padding:12px 16px">
         <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted)">
           BIGGEST CHANGED ORDERS · v1 BID → v2 BID</div>
@@ -309,7 +324,7 @@ function versionsScreen() {
       </div>
       <div class="card" style="padding:12px 16px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <b>Developer: bring your own bot</b>
+          <b>Developer: enter your own gladiator</b>
           <span>
             <button class="btn" id="exportLog">⬇ export duel log JSON</button>
             <label class="btn" style="display:inline-block">⬆ import &amp; verify
@@ -327,7 +342,7 @@ function versionsScreen() {
 
 function developerScreen() {
   app.innerHTML = `
-  <div class="h-title">Developer page</div>
+  <div class="h-title" style="margin-top:6px">Developer page</div>
   <div class="sub">A bot is one JavaScript function: visible state in, integer bid or null (pass) out.
     Register it beside the built-ins and it joins the arena, replay, league and version screens.</div>
   <div style="display:flex;gap:14px;margin-top:12px">
@@ -400,7 +415,7 @@ function wireControls() {
 }
 
 const SCREENS = [
-  ['arena', 'Arena'], ['replay', 'Replay'], ['leaderboard', 'Leaderboard'],
+  ['arena', 'Arena'], ['replay', 'Replay'], ['leaderboard', 'League'],
   ['versions', 'Versions'], ['developer', 'Developer'],
 ];
 
@@ -422,8 +437,7 @@ function render() {
 
 export function fitStage() {
   const scale = Math.min(innerWidth / 1280, innerHeight / 720);
-  document.getElementById('stage').style.transform =
-    `translate(-50%,-50%) scale(${scale})`;
+  document.getElementById('stage').style.transform = `translate(-50%,-50%) scale(${scale})`;
 }
 addEventListener('resize', fitStage);
 fitStage();
@@ -434,7 +448,6 @@ window.render_game_to_text = () => JSON.stringify({
   totalA: state.log.totalA, totalB: state.log.totalB, winner: state.log.winner,
 });
 window.advanceTime = (ms) => {
-  const steps = Math.max(1, Math.round(ms / 650));
-  state.step = Math.min(60, state.step + steps);
+  state.step = Math.min(60, state.step + Math.max(1, Math.round(ms / 650)));
   render();
 };
